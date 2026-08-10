@@ -18,8 +18,8 @@
     },
     "permissions": [
       "storage",
-      "tabs",
-      "scripting"
+      "declarativeNetRequest",
+      "alarms"
     ],
     "host_permissions": [
       "<all_urls>"
@@ -27,10 +27,10 @@
     "background": {
       "service_worker": "background.js"
     },
-    "content_scripts": [
+    "web_accessible_resources": [
       {
-        "matches": ["<all_urls>"],
-        "js": ["content.js"]
+        "resources": ["block.html"],
+        "matches": ["<all_urls>"]
       }
     ]
   }

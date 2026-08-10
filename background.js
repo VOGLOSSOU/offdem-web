@@ -1,88 +1,89 @@
-// Cache for blocked sites
-let blockedSites = [];
+const CHECK_ALARM = 'checkExpiredSites';
 
-// Initialize the extension
-function initializeExtension() {
-  // Load blocked sites from storage
-  loadBlockedSites();
-  
-  // Set up periodic check for expired sites
-  setInterval(checkExpiredSites, 30000); // Check every 30 seconds
+// Read the blocked sites list from storage
+async function getBlockedSites() {
+  const { blockedSites } = await chrome.storage.local.get('blockedSites');
+  return blockedSites || [];
 }
 
-// Load blocked sites from storage
-function loadBlockedSites() {
-  chrome.storage.local.get('blockedSites', (data) => {
-    if (data.blockedSites) {
-      // Filter out expired sites
-      const now = Date.now();
-      blockedSites = data.blockedSites.filter(site => site.expiresAt > now);
-      
-      // Update storage if we've removed any expired sites
-      if (blockedSites.length !== data.blockedSites.length) {
-        chrome.storage.local.set({ blockedSites });
+// Remove expired sites from storage and return the still-active ones
+async function pruneExpiredSites() {
+  const sites = await getBlockedSites();
+  const now = Date.now();
+  const active = sites.filter(site => site.expiresAt > now);
+
+  if (active.length !== sites.length) {
+    await chrome.storage.local.set({ blockedSites: active });
+  }
+
+  return active;
+}
+
+// Build a declarativeNetRequest rule that redirects a blocked domain to the block page
+function buildRule(site, id) {
+  return {
+    id,
+    priority: 1,
+    action: {
+      type: 'redirect',
+      redirect: {
+        extensionPath: `/block.html?domain=${encodeURIComponent(site.domain)}&expiresAt=${site.expiresAt}`
       }
-    } else {
-      blockedSites = [];
+    },
+    condition: {
+      // Matches the domain and any subdomain (e.g. blocking x.com also blocks www.x.com)
+      urlFilter: `||${site.domain}^`,
+      resourceTypes: ['main_frame']
     }
-  });
+  };
 }
 
-// Check for expired sites and remove them
-function checkExpiredSites() {
-  const now = Date.now();
-  const activeSites = blockedSites.filter(site => site.expiresAt > now);
-  
-  // If any sites have expired, update the cache and storage
-  if (activeSites.length !== blockedSites.length) {
-    blockedSites = activeSites;
-    chrome.storage.local.set({ blockedSites });
-  }
-}
+// Recompute the dynamic rules from scratch based on the current blocked sites
+async function syncRules() {
+  const activeSites = await pruneExpiredSites();
 
-// Check if a URL is blocked
-function isBlocked(url) {
-  // Extract domain from URL
-  const domain = extractDomain(url);
-  
-  // Check if domain is in the blocked list and not expired
-  const now = Date.now();
-  return blockedSites.some(site => {
-    return site.domain === domain && site.expiresAt > now;
-  });
-}
+  const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
+  const removeRuleIds = existingRules.map(rule => rule.id);
+  const addRules = activeSites.map((site, index) => buildRule(site, index + 1));
 
-// Extract domain from URL
-function extractDomain(url) {
   try {
-    const urlObj = new URL(url);
-    return urlObj.hostname.replace(/^www\./, '');
-  } catch (e) {
-    return '';
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+  } catch (error) {
+    console.error('Offdem: failed to update blocking rules', error);
   }
 }
 
-// Listen for tab updates to check if URL should be blocked
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.status === 'loading' && tab.url) {
-    // Check if the URL should be blocked
-    if (isBlocked(tab.url)) {
-      // Inject content script to block the page
-      chrome.scripting.executeScript({
-        target: { tabId },
-        files: ['content.js']
-      });
-    }
+async function ensureAlarm() {
+  const alarm = await chrome.alarms.get(CHECK_ALARM);
+  if (!alarm) {
+    chrome.alarms.create(CHECK_ALARM, { periodInMinutes: 1 });
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  syncRules();
+  ensureAlarm();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  syncRules();
+  ensureAlarm();
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === CHECK_ALARM) {
+    syncRules();
   }
 });
 
 // Listen for messages from popup.js
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message) => {
   if (message.action === 'updateBlockedSites') {
-    loadBlockedSites();
+    syncRules();
   }
   return true;
 });
 
-// Initialize extension when loaded
-initializeExtension();
+// Keep rules in sync whenever the service worker wakes up
+syncRules();
+ensureAlarm();

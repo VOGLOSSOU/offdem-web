@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Site Blocked - Offdem</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f9fafb;
+      color: #1f2937;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      padding: 20px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+
+    .container {
+      background-color: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+      max-width: 500px;
+      width: 100%;
+    }
+
+    .offdem-logo {
+      opacity: 0.7;
+      margin-bottom: 1rem;
+      font-size: 1.25rem;
+      font-weight: bold;
+      color: #3b82f6;
+    }
+
+    h1 {
+      color: #3b82f6;
+      font-size: 1.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .site-name {
+      font-weight: bold;
+      color: #4b5563;
+    }
+
+    .message {
+      font-size: 1.25rem;
+      margin: 1.5rem 0;
+      color: #111827;
+    }
+
+    .time-info {
+      background-color: #eef2ff;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-top: 1.5rem;
+      color: #4f46e5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="offdem-logo">Offdem</div>
+    <h1>This site is currently blocked</h1>
+    <p>You've chosen to block <span class="site-name" id="siteDomain"></span> to improve your focus.</p>
+    <div class="message" id="motivationMessage"></div>
+    <div class="time-info" id="timeInfo"></div>
+  </div>
+  <script src="block.js"></script>
+</body>
+</html>
