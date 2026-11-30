@@ -19,7 +19,8 @@
     "permissions": [
       "storage",
       "declarativeNetRequest",
-      "alarms"
+      "alarms",
+      "tabs"
     ],
     "host_permissions": [
       "<all_urls>"
@@ -33,4 +34,4 @@
         "matches": ["<all_urls>"]
       }
     ]
-  }
+  }

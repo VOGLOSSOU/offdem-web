@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadBlockedSites();
     
     // Event listener for form submission
-    blockForm.addEventListener('submit', (e) => {
+    blockForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       
       // Validate input
@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       
-      const duration = parseInt(durationInput.value);
+      const duration = parseInt(durationInput.value, 10);
       if (isNaN(duration) || duration <= 0) {
         shakeDurationInput();
         return;
@@ -33,15 +33,26 @@ document.addEventListener('DOMContentLoaded', () => {
       const minutesToAdd = timeUnit === 'hours' ? duration * 60 : duration;
       const expiresAt = Date.now() + (minutesToAdd * 60 * 1000);
       
-      // Save the blocked site
-      addBlockedSite(domain, expiresAt);
+      // The background script saves the site and installs the blocking rule
+      try {
+        const response = await chrome.runtime.sendMessage({ action: 'blockSite', domain, expiresAt });
+        if (!response || !response.ok) {
+          console.error('Offdem: failed to block site', response && response.error);
+          shakeDomainInput();
+          return;
+        }
+      } catch (error) {
+        console.error('Offdem: failed to block site', error);
+        shakeDomainInput();
+        return;
+      }
       
       // Reset form
       domainInput.value = '';
       durationInput.value = '30';
       timeUnitSelect.value = 'minutes';
       
-      // Force refresh the list
+      // Refresh the list once the site is actually saved
       loadBlockedSites();
     });
     
@@ -92,49 +103,28 @@ document.addEventListener('DOMContentLoaded', () => {
     
     function createSiteElement(site) {
       const siteDiv = document.createElement('div');
-      siteDiv.className = 'flex justify-between items-center py-2 px-3 border-b border-gray-100 fade-in';
+      siteDiv.className = 'blocked-site fade-in';
       
-      const domainSpan = document.createElement('span');
-      domainSpan.className = 'font-medium text-gray-800';
+      const infoDiv = document.createElement('div');
+      infoDiv.className = 'site-info';
+      
+      const domainSpan = document.createElement('div');
+      domainSpan.className = 'site-domain';
       domainSpan.textContent = site.domain;
       
       const timeDiv = document.createElement('div');
-      timeDiv.className = 'text-xs text-gray-500';
+      timeDiv.className = 'site-time';
+      timeDiv.textContent = `Unblocks at: ${formatTime(new Date(site.expiresAt))}`;
       
-      const expiryTime = new Date(site.expiresAt);
-      timeDiv.textContent = `Unblocks at: ${formatTime(expiryTime)}`;
-      
-      siteDiv.appendChild(domainSpan);
-      siteDiv.appendChild(timeDiv);
+      infoDiv.appendChild(domainSpan);
+      infoDiv.appendChild(timeDiv);
+      siteDiv.appendChild(infoDiv);
       
       return siteDiv;
     }
     
     function formatTime(date) {
       return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-    
-    function addBlockedSite(domain, expiresAt) {
-      chrome.storage.local.get('blockedSites', (data) => {
-        const blockedSites = data.blockedSites || [];
-        
-        // Check if site is already blocked
-        const existingIndex = blockedSites.findIndex(site => site.domain === domain);
-        
-        if (existingIndex !== -1) {
-          // Update existing entry
-          blockedSites[existingIndex].expiresAt = expiresAt;
-        } else {
-          // Add new entry
-          blockedSites.push({ domain, expiresAt });
-        }
-        
-        // Save updated list
-        chrome.storage.local.set({ blockedSites });
-        
-        // Notify background script to update its state
-        chrome.runtime.sendMessage({ action: 'updateBlockedSites' });
-      });
     }
     
     function shakeDomainInput() {
@@ -159,4 +149,4 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Setup auto-refresh of blocked sites list
     setInterval(loadBlockedSites, 30000); // Refresh every 30 seconds
-  });
+  });
