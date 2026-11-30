@@ -210,6 +210,10 @@ document.addEventListener('DOMContentLoaded', () => {
       block.message = $('noteText').value.trim().slice(0, 600);
       await chrome.storage.local.set({ categoryBlocks });
       status.textContent = 'Note saved.';
+      setTimeout(() => {
+        $('noteEditor').hidden = true;
+        $('noteToggle').textContent = 'Note saved ✓ (edit)';
+      }, 1000);
     } catch (error) {
       status.textContent = `Could not save the note (${error.message || error}).`;
     }
