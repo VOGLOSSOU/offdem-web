@@ -652,6 +652,12 @@
           <span>Locked until <strong id="adultUntil"></strong></span>
         </p>
         <p class="hint" id="adultDay"></p>
+        <button type="button" class="link-btn" id="noteToggle">Edit your note</button>
+        <div id="noteEditor" hidden>
+          <textarea id="noteText" rows="4" maxlength="600" placeholder="One message per line: one is picked at random on the block page."></textarea>
+          <button type="button" id="noteSave" style="margin-top: 8px">Save note</button>
+          <p class="hint" id="noteStatus" hidden></p>
+        </div>
       </div>
     </div>
 

@@ -156,20 +156,64 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     resetConfirm();
-    const response = await send({
-      action: 'blockCategory',
-      category: adult.id,
-      expiresAt: lockUntil(),
-      message: $('adultMessage').value
-    });
-    if (!response.ok) {
-      // Usually an outdated background script: popup files reload on their own, the service worker doesn't
-      console.error('Offdem: failed to lock category', response.error);
-      adultConfirmHint.textContent = 'The lock was NOT saved. Reload Offdem in chrome://extensions (↻ button), then try again.';
+    try {
+      await saveCategoryLock(lockUntil(), $('adultMessage').value.trim().slice(0, 600));
+    } catch (error) {
+      console.error('Offdem: failed to lock category', error);
+      adultConfirmHint.textContent = `The lock was NOT saved (${error.message || error}). Please try again.`;
       adultConfirmHint.hidden = false;
       return;
     }
+    // The background picks the change up through storage.onChanged; this just makes it immediate
+    send({ action: 'sync' });
     render();
+  });
+
+  // Saved straight from the popup, so the lock never depends on the background answering.
+  // Same rule as everywhere else: an existing lock can only be extended.
+  async function saveCategoryLock(expiresAt, message) {
+    const { categoryBlocks = [] } = await chrome.storage.local.get('categoryBlocks');
+    const existing = categoryBlocks.find(block => block.id === adult.id);
+    if (existing) {
+      existing.expiresAt = Math.max(existing.expiresAt, expiresAt);
+      if (message) existing.message = message;
+    } else {
+      categoryBlocks.push({ id: adult.id, label: adult.label, expiresAt, startedAt: Date.now(), message });
+    }
+    await chrome.storage.local.set({ categoryBlocks });
+
+    const check = await chrome.storage.local.get('categoryBlocks');
+    if (!(check.categoryBlocks || []).some(block => block.id === adult.id && block.expiresAt >= expiresAt)) {
+      throw new Error('storage check failed');
+    }
+  }
+
+  // The note can be changed at any time: it doesn't weaken the lock
+  $('noteToggle').addEventListener('click', async () => {
+    const editor = $('noteEditor');
+    editor.hidden = !editor.hidden;
+    if (!editor.hidden) {
+      const { categoryBlocks = [] } = await chrome.storage.local.get('categoryBlocks');
+      const block = categoryBlocks.find(b => b.id === adult.id);
+      $('noteText').value = (block && block.message) || '';
+      $('noteStatus').hidden = true;
+      $('noteText').focus();
+    }
+  });
+
+  $('noteSave').addEventListener('click', async () => {
+    const status = $('noteStatus');
+    try {
+      const { categoryBlocks = [] } = await chrome.storage.local.get('categoryBlocks');
+      const block = categoryBlocks.find(b => b.id === adult.id);
+      if (!block) throw new Error('no active lock');
+      block.message = $('noteText').value.trim().slice(0, 600);
+      await chrome.storage.local.set({ categoryBlocks });
+      status.textContent = 'Note saved.';
+    } catch (error) {
+      status.textContent = `Could not save the note (${error.message || error}).`;
+    }
+    status.hidden = false;
   });
 
   function renderCategory(categoryBlocks) {
