@@ -1,4 +1,4 @@
-importScripts('schedule.js');
+importScripts('schedule.js', 'categories.js');
 
 const CHECK_ALARM = 'checkExpiredSites';
 const EXPIRY_ALARM = 'nextExpiry';
@@ -24,26 +24,30 @@ function enqueue(task) {
 }
 
 async function getStored() {
-  const { blockedSites = [], schedules = [] } = await chrome.storage.local.get(['blockedSites', 'schedules']);
-  return { blockedSites, schedules };
+  const { blockedSites = [], schedules = [], categoryBlocks = [] } =
+    await chrome.storage.local.get(['blockedSites', 'schedules', 'categoryBlocks']);
+  return { blockedSites, schedules, categoryBlocks };
 }
 
 async function getActiveBlocks() {
-  const { blockedSites, schedules } = await getStored();
-  return computeActiveBlocks(blockedSites, schedules, Date.now());
+  const { blockedSites, schedules, categoryBlocks } = await getStored();
+  return computeActiveBlocks(blockedSites, schedules, Date.now(), categoryBlocks);
 }
 
-// Remove expired timed blocks from storage and return the remaining ones
-async function pruneExpiredSites(blockedSites, now) {
-  const active = blockedSites.filter(site => site.expiresAt > now);
-  if (active.length !== blockedSites.length) {
-    await chrome.storage.local.set({ blockedSites: active });
+// Remove expired entries from a stored list and return the remaining ones
+async function pruneExpired(key, items, now) {
+  const active = items.filter(item => item.expiresAt > now);
+  if (active.length !== items.length) {
+    await chrome.storage.local.set({ [key]: active });
   }
   return active;
 }
 
 function blockPagePath(block, src) {
-  let path = `/block.html?domain=${encodeURIComponent(block.domain)}&expiresAt=${block.expiresAt}&source=${block.source}`;
+  const target = block.category
+    ? `category=${encodeURIComponent(block.category)}`
+    : `domain=${encodeURIComponent(block.domain)}`;
+  let path = `/block.html?${target}&expiresAt=${block.expiresAt}&source=${block.source}`;
   if (block.startedAt) path += `&startedAt=${block.startedAt}`;
   if (src) path += `&src=${src}`;
   return path;
@@ -59,7 +63,9 @@ function findBlock(url, blocks) {
   } catch {
     return null;
   }
-  return blocks.find(b => hostname === b.domain || hostname.endsWith('.' + b.domain)) || null;
+  return blocks.find(b => b.category
+    ? CATEGORIES[b.category] && hostMatchesCategory(hostname, CATEGORIES[b.category])
+    : hostname === b.domain || hostname.endsWith('.' + b.domain)) || null;
 }
 
 // declarativeNetRequest rule redirecting a blocked domain to the block page
@@ -79,6 +85,63 @@ function buildRule(block, id) {
   };
 }
 
+// Rules for a blocked category: its domain list, its keywords, and SafeSearch
+function buildCategoryRules(block, firstId) {
+  const category = CATEGORIES[block.category];
+  if (!category) return [];
+  const redirect = { type: 'redirect', redirect: { extensionPath: blockPagePath(block) } };
+  const rules = [
+    {
+      id: firstId,
+      priority: 1,
+      action: redirect,
+      condition: { requestDomains: category.domains, resourceTypes: ['main_frame'] }
+    }
+  ];
+  // One rule per keyword: a single combined regex exceeds Chrome's regex memory limit.
+  // The keyword is matched in the host part of the URL only.
+  for (const keyword of category.keywords) {
+    rules.push({
+      id: firstId + rules.length,
+      priority: 1,
+      action: redirect,
+      condition: { regexFilter: `^https?://[^/?#]*${keyword}`, resourceTypes: ['main_frame'] }
+    });
+  }
+  if (category.safeSearch) {
+    safeSearchRuleConditions().forEach(({ regexFilter, param }) => {
+      rules.push({
+        id: firstId + rules.length,
+        priority: 2,
+        action: {
+          type: 'redirect',
+          redirect: { transform: { queryTransform: { addOrReplaceParams: [param] } } }
+        },
+        condition: { regexFilter, resourceTypes: ['main_frame'] }
+      });
+    });
+  }
+  return rules;
+}
+
+// Chrome rejects the whole update if a single regex is invalid or too big, which would
+// silently disable every block. Check them first and skip the bad ones instead.
+async function dropUnsupportedRegexRules(rules) {
+  const kept = [];
+  for (const rule of rules) {
+    const regex = rule.condition.regexFilter;
+    if (regex) {
+      const result = await chrome.declarativeNetRequest.isRegexSupported({ regex });
+      if (!result.isSupported) {
+        console.error('Offdem: skipping unsupported regex rule', regex, result.reason);
+        continue;
+      }
+    }
+    kept.push(rule);
+  }
+  return kept;
+}
+
 function redirectTab(tabId, block, src) {
   chrome.tabs.update(tabId, { url: chrome.runtime.getURL(blockPagePath(block, src)) }).catch(() => {});
 }
@@ -95,9 +158,9 @@ async function enforceOnOpenTabs(blocks) {
 }
 
 // Fire an alarm exactly when the set of blocked sites next changes
-async function scheduleNextChange(blockedSites, schedules, now) {
+async function scheduleNextChange(blockedSites, schedules, categoryBlocks, now) {
   await chrome.alarms.clear(EXPIRY_ALARM);
-  const next = nextChangeTime(blockedSites, schedules, now);
+  const next = nextChangeTime(blockedSites, schedules, now, categoryBlocks);
   if (next) chrome.alarms.create(EXPIRY_ALARM, { when: next + 500 });
 }
 
@@ -145,43 +208,53 @@ async function trackFocusTime(isActive, now) {
   await chrome.storage.local.set({ stats });
 }
 
+// `domain` is null for category blocks: they count as attempts but are kept out of
+// the "most blocked sites" list, which anyone opening the popup can see
 function recordAttempt(domain) {
   return enqueue(async () => {
     const now = Date.now();
     const stats = await getStats();
     stats.attempts += 1;
     dayEntry(stats, now).attempts += 1;
-    stats.byDomain[domain] = (stats.byDomain[domain] || 0) + 1;
+    if (domain) stats.byDomain[domain] = (stats.byDomain[domain] || 0) + 1;
     await chrome.storage.local.set({ stats });
   });
 }
 
 // ---------- Sync ----------
 
-// Recompute the dynamic rules from scratch based on timers and schedules
+// Recompute the dynamic rules from scratch based on timers, schedules and categories
 async function doSync() {
   const now = Date.now();
   const stored = await getStored();
 
   if (IS_INCOGNITO) {
-    const activeBlocks = computeActiveBlocks(stored.blockedSites, stored.schedules, now);
-    await scheduleNextChange(stored.blockedSites, stored.schedules, now);
+    const activeBlocks = computeActiveBlocks(stored.blockedSites, stored.schedules, now, stored.categoryBlocks);
+    await scheduleNextChange(stored.blockedSites, stored.schedules, stored.categoryBlocks, now);
     await enforceOnOpenTabs(activeBlocks);
     return;
   }
 
-  const blockedSites = await pruneExpiredSites(stored.blockedSites, now);
+  const blockedSites = await pruneExpired('blockedSites', stored.blockedSites, now);
+  const categoryBlocks = await pruneExpired('categoryBlocks', stored.categoryBlocks, now);
   const schedules = stored.schedules;
-  const activeBlocks = computeActiveBlocks(blockedSites, schedules, now);
+  const activeBlocks = computeActiveBlocks(blockedSites, schedules, now, categoryBlocks);
+  const siteBlocks = activeBlocks.filter(block => !block.category);
+
+  const addRules = siteBlocks.map((block, index) => buildRule(block, index + 1));
+  for (const block of activeBlocks.filter(b => b.category)) {
+    addRules.push(...buildCategoryRules(block, addRules.length + 1));
+  }
 
   const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
   await chrome.declarativeNetRequest.updateDynamicRules({
     removeRuleIds: existingRules.map(rule => rule.id),
-    addRules: activeBlocks.map((block, index) => buildRule(block, index + 1))
+    addRules: await dropUnsupportedRegexRules(addRules)
   });
 
-  await scheduleNextChange(blockedSites, schedules, now);
-  await trackFocusTime(activeBlocks.length > 0, now);
+  await scheduleNextChange(blockedSites, schedules, categoryBlocks, now);
+  // Long category blocks run around the clock, so they don't count as focus time
+  await trackFocusTime(siteBlocks.length > 0, now);
   await enforceOnOpenTabs(activeBlocks);
 }
 
@@ -235,6 +308,26 @@ function deleteSchedule(id) {
   });
 }
 
+function addCategoryBlock(id, expiresAt, message) {
+  return enqueue(async () => {
+    const category = CATEGORIES[id];
+    if (!category) throw new Error('Unknown category');
+    const { categoryBlocks } = await getStored();
+    const existing = categoryBlocks.find(block => block.id === id);
+
+    if (existing) {
+      // Locked: can only be extended
+      existing.expiresAt = Math.max(existing.expiresAt, expiresAt);
+      if (message) existing.message = message;
+    } else {
+      categoryBlocks.push({ id, label: category.label, expiresAt, startedAt: Date.now(), message: message || '' });
+    }
+
+    await chrome.storage.local.set({ categoryBlocks });
+    await doSync();
+  });
+}
+
 async function ensureAlarm() {
   const alarm = await chrome.alarms.get(CHECK_ALARM);
   if (!alarm) {
@@ -261,7 +354,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // A block or schedule added from the other instance (regular <-> private window)
 // needs its rules installed here and its open tabs redirected there.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && (changes.blockedSites || changes.schedules)) {
+  if (area === 'local' && (changes.blockedSites || changes.schedules || changes.categoryBlocks)) {
     syncRules();
   }
 });
@@ -281,8 +374,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     task = addSchedule(message.schedule);
   } else if (message.action === 'deleteSchedule' && typeof message.id === 'string') {
     task = deleteSchedule(message.id);
-  } else if (message.action === 'recordAttempt' && typeof message.domain === 'string') {
-    task = recordAttempt(message.domain);
+  } else if (message.action === 'blockCategory' && typeof message.category === 'string'
+      && Number.isFinite(message.expiresAt)) {
+    const note = typeof message.message === 'string' ? message.message.trim().slice(0, 600) : '';
+    task = addCategoryBlock(message.category, message.expiresAt, note);
+  } else if (message.action === 'recordAttempt') {
+    task = recordAttempt(typeof message.domain === 'string' ? message.domain : null);
   } else if (message.action === 'sync') {
     task = syncRules();
   } else {

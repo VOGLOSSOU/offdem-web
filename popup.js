@@ -106,12 +106,83 @@ document.addEventListener('DOMContentLoaded', () => {
         const info = el('div', 'site-info');
         const name = el('div', 'site-domain', block.domain);
         if (block.source === 'schedule') name.appendChild(el('span', 'badge', 'Scheduled'));
+        if (block.source === 'category') name.appendChild(el('span', 'badge', 'Locked'));
         const time = el('div', 'site-time',
           `Unblocks ${formatUnblockTime(block.expiresAt)} (${formatRemaining(block.expiresAt - Date.now())} left)`);
         info.append(name, time);
         row.appendChild(info);
         list.appendChild(row);
       });
+  }
+
+  // ---------- Category lock (adult content) ----------
+
+  const adult = CATEGORIES.adult;
+  const adultDuration = $('adultDuration');
+  const adultLock = $('adultLock');
+  const adultConfirmHint = $('adultConfirmHint');
+  let confirmTimer = null;
+
+  $('adultSummary').textContent =
+    `${adult.domains.length} known sites, adult keywords in web addresses, ` +
+    'and SafeSearch forced on Google, Bing and DuckDuckGo.';
+
+  // "Tue, 30 Nov 2027" style date, without the time
+  function dateOnly(timestamp) {
+    return formatUnblockTime(timestamp).replace(/ at .*/, '').replace(/^on /, '');
+  }
+
+  function lockUntil() {
+    return Date.now() + Number(adultDuration.value) * 86400000;
+  }
+
+  function resetConfirm() {
+    clearTimeout(confirmTimer);
+    confirmTimer = null;
+    adultLock.textContent = `Lock adult content for ${adultDuration.selectedOptions[0].textContent}`;
+    adultConfirmHint.textContent = "This can't be undone or shortened. Click again to confirm.";
+    adultConfirmHint.hidden = true;
+  }
+
+  adultDuration.addEventListener('change', resetConfirm);
+  resetConfirm();
+
+  // Two clicks: the first one explains it's final, the second one locks
+  adultLock.addEventListener('click', async () => {
+    if (!confirmTimer) {
+      adultLock.textContent = `Confirm: lock until ${dateOnly(lockUntil())}`;
+      adultConfirmHint.hidden = false;
+      confirmTimer = setTimeout(resetConfirm, 6000);
+      return;
+    }
+    resetConfirm();
+    const response = await send({
+      action: 'blockCategory',
+      category: adult.id,
+      expiresAt: lockUntil(),
+      message: $('adultMessage').value
+    });
+    if (!response.ok) {
+      // Usually an outdated background script: popup files reload on their own, the service worker doesn't
+      console.error('Offdem: failed to lock category', response.error);
+      adultConfirmHint.textContent = 'The lock was NOT saved. Reload Offdem in chrome://extensions (↻ button), then try again.';
+      adultConfirmHint.hidden = false;
+      return;
+    }
+    render();
+  });
+
+  function renderCategory(categoryBlocks) {
+    const now = Date.now();
+    const block = categoryBlocks.find(b => b.id === adult.id && b.expiresAt > now);
+    $('adultSetup').hidden = Boolean(block);
+    $('adultActive').hidden = !block;
+    if (!block) return;
+
+    $('adultUntil').textContent = dateOnly(block.expiresAt);
+    const totalDays = Math.round((block.expiresAt - block.startedAt) / 86400000);
+    const day = Math.min(totalDays, Math.floor((now - block.startedAt) / 86400000) + 1);
+    $('adultDay').textContent = `Day ${day} of ${totalDays}. Keep going.`;
   }
 
   // ---------- Schedules ----------
@@ -258,9 +329,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---------- Render ----------
 
   async function render() {
-    const { blockedSites = [], schedules = [], stats = {} } =
-      await chrome.storage.local.get(['blockedSites', 'schedules', 'stats']);
-    renderBlocked(computeActiveBlocks(blockedSites, schedules, Date.now()));
+    const { blockedSites = [], schedules = [], categoryBlocks = [], stats = {} } =
+      await chrome.storage.local.get(['blockedSites', 'schedules', 'categoryBlocks', 'stats']);
+    renderBlocked(computeActiveBlocks(blockedSites, schedules, Date.now(), categoryBlocks));
+    renderCategory(categoryBlocks);
     renderSchedules(schedules);
     renderStats(stats);
   }

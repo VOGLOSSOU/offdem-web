@@ -6,6 +6,7 @@ Offdem is a browser extension that helps you stay focused by blocking distractin
 
 - Block any website for a duration in minutes, hours or days
 - **Recurring schedules**: block a site on chosen days between two times (e.g. YouTube on weekdays from 09:00 to 17:00), including overnight ranges such as 22:00 → 07:00
+- **Adult content lock**: block 128 known adult sites, any site with adult keywords in its address, and force SafeSearch on Google, Bing and DuckDuckGo, for 1 week up to 1 year. Once locked, it can't be undone or shortened
 - **Statistics**: focus time today and over the last 7 days (with a chart), distractions blocked, and your most blocked sites
 - Blocks the domain and all its subdomains (blocking `youtube.com` also blocks `www.youtube.com` and `m.youtube.com`)
 - Tabs that are already open on a site are redirected as soon as you block it
@@ -60,6 +61,18 @@ The popup has three tabs.
 
 Visiting a blocked site now opens the Offdem block page instead. The **Currently Blocked** list shows every site blocked right now, whether by a timer or by a schedule (marked *Scheduled*).
 
+### Adult content
+
+The **Adult content** card in the Block tab locks a whole category at once:
+
+- 128 well-known adult sites and their mirrors (subdomains included)
+- Any site whose domain name contains an adult keyword (`porn`, `xxx`, `hentai`…). Only the domain is checked, never the page path, and ambiguous words like "sex" alone are left out to avoid blocking normal sites (e.g. essex.ac.uk)
+- SafeSearch forced on Google (`safe=active`), Bing (`adlt=strict`) and DuckDuckGo (`kp=1`)
+
+Pick a duration (1 week to 1 year), optionally write a note to yourself, and click the button twice to confirm. The note replaces the usual quote on the block page, which also shows your progress ("Day 12 of 365"). The lock can only be extended, never removed. These blocks don't count toward focus time, and they aren't listed in "Most blocked sites".
+
+The domain list lives in `categories.js`. For system-wide coverage (other browsers, apps), pair it with a family-filtering DNS such as Cloudflare for Families (`1.1.1.3`).
+
 ### Schedules
 
 1. Enter the domain.
@@ -81,6 +94,7 @@ Each schedule shows whether it is active right now and when its next block start
 - The extension uses `"incognito": "split"`, because Chrome refuses to show extension pages, such as the block page, in private tabs otherwise. Chrome then runs a second copy of the service worker for private windows. Only the regular copy manages the blocking rules and focus time; the private copy redirects private tabs.
 - **`popup.html` / `popup.js`** hold the form and the list of active blocks. The popup sends new blocks to the background script, which saves them and installs the rule.
 - **`block.html` / `block.js`** are the page shown in place of a blocked site.
+- **`categories.js`** defines blockable categories (domain list, keywords, SafeSearch, block-page messages). Each keyword gets its own rule, because Chrome rejects one big combined regex, and every regex is checked with `isRegexSupported` before installation so one bad rule can never disable the others.
 - **`schedule.js`** contains the schedule logic (active windows, overnight ranges, next start), shared by the service worker and the popup.
 - **`time-format.js`** contains the date, countdown and duration formatting shared by the popup and the block page.
 
@@ -90,6 +104,7 @@ Each schedule shows whether it is active right now and when its next block start
 manifest.json     Extension configuration (Manifest V3)
 background.js     Service worker: storage, blocking rules, tab enforcement, alarms, statistics
 schedule.js       Recurring schedule logic (shared)
+categories.js     Blockable categories: adult domain list, keywords, SafeSearch
 popup.html        Popup UI (Block, Schedules and Stats tabs)
 popup.js          Popup logic
 block.html        Page shown instead of a blocked site

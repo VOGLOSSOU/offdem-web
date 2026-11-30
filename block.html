@@ -125,6 +125,10 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .countdown.long {
+      font-size: clamp(28px, 6vw, 40px);
+    }
+
     .countdown-label {
       font-size: 13px;
       color: var(--muted);
@@ -148,6 +152,13 @@
 
     .site-name {
       color: var(--text);
+      font-weight: 600;
+    }
+
+    .streak {
+      margin-top: 6px;
+      color: var(--accent);
+      font-size: 14px;
       font-weight: 600;
     }
 
@@ -178,7 +189,9 @@
 
   <p class="message" id="motivationMessage"></p>
   <p class="until" id="timeInfo"></p>
+  <p class="streak" id="streak" hidden></p>
 
+  <script src="categories.js"></script>
   <script src="time-format.js"></script>
   <script src="block.js"></script>
 </body>

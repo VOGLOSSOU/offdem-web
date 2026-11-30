@@ -53,10 +53,11 @@ function nextWindowStart(schedule, now) {
   return next ? next.start : null;
 }
 
-// Every domain blocked right now, from timers and schedules, one entry per domain
-// with the latest expiry. `source` is 'timer' or 'schedule'; `startedAt` may be
+// Every domain blocked right now, from timers, schedules and categories, one entry per
+// domain with the latest expiry. `source` is 'timer', 'schedule' or 'category' (category
+// entries also carry `category`, and use the category label as `domain`); `startedAt` may be
 // missing for timers created before it was recorded.
-function computeActiveBlocks(blockedSites, schedules, now) {
+function computeActiveBlocks(blockedSites, schedules, now, categoryBlocks = []) {
   const byDomain = new Map();
   const add = (domain, expiresAt, source, startedAt) => {
     const existing = byDomain.get(domain);
@@ -72,13 +73,24 @@ function computeActiveBlocks(blockedSites, schedules, now) {
     const window = activeWindow(schedule, now);
     if (window) add(schedule.domain, window.end, 'schedule', window.start);
   }
+  for (const block of categoryBlocks) {
+    if (block.expiresAt > now) {
+      byDomain.set('category:' + block.id, {
+        domain: block.label,
+        category: block.id,
+        expiresAt: block.expiresAt,
+        source: 'category',
+        startedAt: block.startedAt
+      });
+    }
+  }
   return [...byDomain.values()];
 }
 
 // Next moment the set of blocked domains can change (timer ends, schedule starts/ends)
-function nextChangeTime(blockedSites, schedules, now) {
+function nextChangeTime(blockedSites, schedules, now, categoryBlocks = []) {
   const times = [];
-  for (const site of blockedSites) {
+  for (const site of [...blockedSites, ...categoryBlocks]) {
     if (site.expiresAt > now) times.push(site.expiresAt);
   }
   for (const schedule of schedules) {
