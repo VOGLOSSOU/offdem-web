@@ -54,22 +54,23 @@ function nextWindowStart(schedule, now) {
 }
 
 // Every domain blocked right now, from timers and schedules, one entry per domain
-// with the latest expiry. `source` is 'timer' or 'schedule'.
+// with the latest expiry. `source` is 'timer' or 'schedule'; `startedAt` may be
+// missing for timers created before it was recorded.
 function computeActiveBlocks(blockedSites, schedules, now) {
   const byDomain = new Map();
-  const add = (domain, expiresAt, source) => {
+  const add = (domain, expiresAt, source, startedAt) => {
     const existing = byDomain.get(domain);
     if (!existing || expiresAt > existing.expiresAt) {
-      byDomain.set(domain, { domain, expiresAt, source });
+      byDomain.set(domain, { domain, expiresAt, source, startedAt });
     }
   };
 
   for (const site of blockedSites) {
-    if (site.expiresAt > now) add(site.domain, site.expiresAt, 'timer');
+    if (site.expiresAt > now) add(site.domain, site.expiresAt, 'timer', site.startedAt);
   }
   for (const schedule of schedules) {
     const window = activeWindow(schedule, now);
-    if (window) add(schedule.domain, window.end, 'schedule');
+    if (window) add(schedule.domain, window.end, 'schedule', window.start);
   }
   return [...byDomain.values()];
 }

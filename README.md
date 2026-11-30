@@ -15,6 +15,21 @@ Offdem is a browser extension that helps you stay focused by blocking distractin
 - The block page shows a motivation message and a live countdown, then takes you back to the site automatically once the block ends
 - Blocks persist across browser restarts
 
+## Design
+
+Offdem uses a **Deep Focus** visual identity: deep night-blue surfaces with a warm amber accent, and a power-symbol logo (switching distractions *off*).
+
+| Role | Dark | Light |
+|---|---|---|
+| Background | `#100E24` | `#FAF7F0` |
+| Surface | `#1C1936` | `#FFFFFF` |
+| Accent | `#FFB547` | `#F5A524` |
+| Text | `#EDEBFF` | `#1B1835` |
+
+- The popup follows your system's light or dark mode automatically.
+- The block page is always dark: a full-screen pause with a countdown ring that empties as the block runs out.
+- No external fonts or assets are loaded, so everything works offline.
+
 ## Installation (Chrome / Edge)
 
 1. Download or clone this repository.

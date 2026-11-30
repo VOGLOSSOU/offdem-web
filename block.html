@@ -3,8 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Site Blocked - Offdem</title>
+  <title>Blocked · Offdem</title>
+  <link rel="icon" href="icons/icon48.png">
   <style>
+    /* Deep Focus: the block page is always dark, it's a moment to breathe */
+    :root {
+      color-scheme: dark;
+      --bg: #100E24;
+      --text: #EDEBFF;
+      --muted: #A29DC7;
+      --track: #2A2650;
+      --accent: #FFB547;
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -12,71 +23,162 @@
     }
 
     body {
+      min-height: 100vh;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #f9fafb;
-      color: #1f2937;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 181, 71, 0.12), transparent 45%),
+        radial-gradient(circle at 50% 120%, rgba(90, 70, 200, 0.25), transparent 60%),
+        var(--bg);
+      color: var(--text);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100vh;
-      margin: 0;
-      padding: 20px;
-      box-sizing: border-box;
+      padding: 32px 16px;
       text-align: center;
     }
 
-    .container {
-      background-color: white;
-      border-radius: 12px;
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-      padding: 2rem;
-      max-width: 500px;
-      width: 100%;
+    .brand {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--muted);
     }
 
-    .offdem-logo {
-      opacity: 0.7;
-      margin-bottom: 1rem;
-      font-size: 1.25rem;
-      font-weight: bold;
-      color: #3b82f6;
+    .brand img {
+      width: 24px;
+      height: 24px;
+    }
+
+    .eyebrow {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      margin-bottom: 12px;
     }
 
     h1 {
-      color: #3b82f6;
-      font-size: 1.75rem;
-      margin-bottom: 1rem;
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      max-width: 640px;
+      overflow-wrap: anywhere;
     }
 
-    .site-name {
-      font-weight: bold;
-      color: #4b5563;
+    .reason {
+      color: var(--muted);
+      font-size: 16px;
+      margin-top: 10px;
+    }
+
+    .ring {
+      position: relative;
+      width: min(280px, 70vw);
+      aspect-ratio: 1;
+      margin: 40px 0 32px;
+    }
+
+    .ring svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      overflow: visible;
+    }
+
+    .ring circle {
+      fill: none;
+      stroke-width: 10;
+    }
+
+    .ring .track {
+      stroke: var(--track);
+    }
+
+    .ring .progress {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 8px rgba(255, 181, 71, 0.45));
+      transition: stroke-dashoffset 1s linear;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .countdown {
+      font-size: clamp(36px, 9vw, 56px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .countdown-label {
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-top: 2px;
     }
 
     .message {
-      font-size: 1.25rem;
-      margin: 1.5rem 0;
-      color: #111827;
+      font-size: 20px;
+      font-style: italic;
+      max-width: 520px;
+      line-height: 1.5;
     }
 
-    .time-info {
-      background-color: #eef2ff;
-      border-radius: 8px;
-      padding: 1rem;
-      margin-top: 1.5rem;
-      color: #4f46e5;
+    .until {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .site-name {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ring .progress {
+        transition: none;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="offdem-logo">Offdem</div>
-    <h1>This site is currently blocked</h1>
-    <p id="reason">You've chosen to block <span class="site-name" id="siteDomain"></span> to improve your focus.</p>
-    <div class="message" id="motivationMessage"></div>
-    <div class="time-info" id="timeInfo"></div>
+  <div class="brand"><img src="icons/icon48.png" alt="">Offdem</div>
+
+  <p class="eyebrow" id="eyebrow">Focus mode</p>
+  <h1 id="siteDomain"></h1>
+  <p class="reason" id="reason">is blocked. You chose to stay focused.</p>
+
+  <div class="ring" id="ring">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="track" cx="60" cy="60" r="54"></circle>
+      <circle class="progress" id="ringProgress" cx="60" cy="60" r="54"></circle>
+    </svg>
+    <div class="ring-center">
+      <div class="countdown" id="countdown">–</div>
+      <div class="countdown-label">left</div>
+    </div>
   </div>
+
+  <p class="message" id="motivationMessage"></p>
+  <p class="until" id="timeInfo"></p>
+
   <script src="time-format.js"></script>
   <script src="block.js"></script>
 </body>

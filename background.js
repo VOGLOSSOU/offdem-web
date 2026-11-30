@@ -38,6 +38,7 @@ async function pruneExpiredSites(blockedSites, now) {
 
 function blockPagePath(block, src) {
   let path = `/block.html?domain=${encodeURIComponent(block.domain)}&expiresAt=${block.expiresAt}&source=${block.source}`;
+  if (block.startedAt) path += `&startedAt=${block.startedAt}`;
   if (src) path += `&src=${src}`;
   return path;
 }
@@ -183,7 +184,7 @@ function addSite(domain, expiresAt) {
       // Never shorten an active block: re-blocking can only extend it
       existing.expiresAt = Math.max(existing.expiresAt, expiresAt);
     } else {
-      blockedSites.push({ domain, expiresAt });
+      blockedSites.push({ domain, expiresAt, startedAt: Date.now() });
     }
 
     await chrome.storage.local.set({ blockedSites });

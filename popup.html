@@ -5,7 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Offdem</title>
   <style>
-    /* Reset et base */
+    /* ---------- Deep Focus theme ---------- */
+    :root {
+      color-scheme: dark;
+      --bg: #100E24;
+      --surface: #1C1936;
+      --surface-2: #262245;
+      --border: #332E5C;
+      --text: #EDEBFF;
+      --muted: #A29DC7;
+      --accent: #FFB547;
+      --accent-hover: #FFC56E;
+      --accent-text: #FFB547;
+      --accent-soft: rgba(255, 181, 71, 0.14);
+      --on-accent: #1F1400;
+      --success: #4ADE80;
+      --success-soft: rgba(74, 222, 128, 0.14);
+      --danger: #FF8080;
+      --danger-soft: rgba(255, 128, 128, 0.12);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+      --radius: 12px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --bg: #FAF7F0;
+        --surface: #FFFFFF;
+        --surface-2: #F2EEE4;
+        --border: #E6E0D2;
+        --text: #1B1835;
+        --muted: #6B6787;
+        --accent: #F5A524;
+        --accent-hover: #E89512;
+        --accent-text: #A35F00;
+        --accent-soft: rgba(245, 165, 36, 0.16);
+        --on-accent: #1F1400;
+        --success: #15803D;
+        --success-soft: rgba(21, 128, 61, 0.1);
+        --danger: #C2410C;
+        --danger-soft: rgba(194, 65, 12, 0.08);
+        --shadow: 0 1px 3px rgba(27, 24, 53, 0.08);
+      }
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -15,9 +58,9 @@
     body {
       width: 340px;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #f9fafb;
+      background-color: var(--bg);
       padding: 16px;
-      color: #333;
+      color: var(--text);
       line-height: 1.5;
     }
 
@@ -32,8 +75,8 @@
     }
 
     @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
+      from { opacity: 0; transform: translateY(2px); }
+      to { opacity: 1; transform: none; }
     }
 
     .shake {
@@ -50,27 +93,37 @@
 
     /* Header */
     header {
-      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
     }
 
     h1 {
-      font-size: 24px;
-      font-weight: bold;
-      color: #2563eb;
-      margin-bottom: 4px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
     }
 
     header p {
-      color: #6b7280;
-      font-size: 14px;
+      color: var(--muted);
+      font-size: 12px;
     }
 
     /* Tabs */
     .tabs {
       display: flex;
       gap: 4px;
-      background-color: #e5e7eb;
-      border-radius: 8px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
       padding: 4px;
       margin-bottom: 16px;
     }
@@ -78,20 +131,21 @@
     .tab {
       flex: 1;
       background: none;
-      color: #4b5563;
-      font-size: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
       padding: 6px 0;
-      border-radius: 6px;
+      border-radius: 8px;
     }
 
     .tab:hover {
-      background-color: #d1d5db;
+      background-color: var(--surface-2);
+      color: var(--text);
     }
 
     .tab.active {
-      background-color: white;
-      color: #2563eb;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
     }
 
     .panel[hidden] {
@@ -100,10 +154,11 @@
 
     /* Forms */
     .card {
-      background-color: white;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
       padding: 16px;
-      border-radius: 8px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
       margin-bottom: 20px;
     }
 
@@ -113,37 +168,43 @@
 
     label {
       display: block;
-      font-size: 14px;
-      font-weight: 500;
-      color: #374151;
-      margin-bottom: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
     }
 
     input, select {
       width: 100%;
       padding: 8px 12px;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      color: #4b5563;
-      font-size: 16px;
+      background-color: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 15px;
       font-family: inherit;
+    }
+
+    input::placeholder {
+      color: var(--muted);
+      opacity: 0.7;
     }
 
     input:focus, select:focus {
       outline: none;
-      border-color: #2563eb;
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
     .hint {
       font-size: 12px;
-      color: #6b7280;
+      color: var(--muted);
       margin-top: 4px;
     }
 
     .error {
       font-size: 12px;
-      color: #dc2626;
+      color: var(--danger);
       margin-top: 8px;
     }
 
@@ -159,19 +220,29 @@
 
     button {
       width: 100%;
-      background-color: #2563eb;
-      color: white;
-      font-weight: 500;
+      background-color: var(--accent);
+      color: var(--on-accent);
+      font-weight: 700;
+      font-size: 14px;
       font-family: inherit;
-      padding: 8px 16px;
+      padding: 10px 16px;
       border: none;
-      border-radius: 6px;
+      border-radius: 8px;
       cursor: pointer;
-      transition: background-color 0.2s;
+      transition: background-color 0.15s, transform 0.1s;
     }
 
     button:hover {
-      background-color: #1d4ed8;
+      background-color: var(--accent-hover);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     /* Day picker */
@@ -196,35 +267,38 @@
       display: block;
       text-align: center;
       font-size: 12px;
+      font-weight: 600;
       padding: 6px 0;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      color: #4b5563;
+      background-color: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
       cursor: pointer;
       user-select: none;
     }
 
     .day-picker input:checked + span {
-      background-color: #2563eb;
-      border-color: #2563eb;
-      color: white;
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
     }
 
     .day-picker input:focus-visible + span {
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.4);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
     .presets {
       display: flex;
-      gap: 6px;
-      margin-top: 6px;
+      gap: 10px;
+      margin-top: 8px;
     }
 
     .link-btn {
       width: auto;
       background: none;
-      color: #2563eb;
+      color: var(--accent-text);
       font-size: 12px;
+      font-weight: 600;
       padding: 0;
     }
 
@@ -235,26 +309,29 @@
 
     /* Lists */
     h2 {
-      font-size: 18px;
-      font-weight: 600;
-      color: #1f2937;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
       margin-bottom: 8px;
     }
 
     .list {
-      background-color: white;
-      border-radius: 8px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-      padding: 8px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 4px 8px;
       max-height: 240px;
       overflow-y: auto;
     }
 
     .empty {
-      color: #6b7280;
-      font-size: 14px;
+      color: var(--muted);
+      font-size: 13px;
       text-align: center;
-      padding: 12px 0;
+      padding: 14px 0;
     }
 
     .blocked-site {
@@ -262,8 +339,8 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 10px;
-      border-bottom: 1px solid #e5e7eb;
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--border);
     }
 
     .blocked-site:last-child {
@@ -276,51 +353,54 @@
     }
 
     .site-domain {
-      font-weight: 500;
-      color: #1f2937;
+      font-weight: 600;
+      color: var(--text);
       overflow-wrap: anywhere;
     }
 
     .site-time {
       font-size: 12px;
-      color: #6b7280;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
     }
 
     .badge {
       display: inline-block;
       font-size: 11px;
-      font-weight: 500;
-      padding: 0 6px;
+      font-weight: 600;
+      padding: 0 7px;
       border-radius: 999px;
-      background-color: #eef2ff;
-      color: #4f46e5;
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
       margin-left: 6px;
       vertical-align: middle;
     }
 
     .badge.live {
-      background-color: #dcfce7;
-      color: #15803d;
+      background-color: var(--success-soft);
+      color: var(--success);
     }
 
     .delete-btn {
       width: auto;
       background-color: transparent;
-      color: #dc2626;
+      color: var(--danger);
       font-size: 12px;
-      padding: 4px 8px;
-      border: 1px solid #fecaca;
+      font-weight: 600;
+      padding: 4px 10px;
+      border: 1px solid var(--danger-soft);
     }
 
     .delete-btn:hover {
-      background-color: #fef2f2;
+      background-color: var(--danger-soft);
     }
 
     .delete-btn:disabled {
-      color: #9ca3af;
-      border-color: #e5e7eb;
+      color: var(--muted);
+      border-color: var(--border);
       cursor: not-allowed;
       background-color: transparent;
+      opacity: 0.6;
     }
 
     /* Stats */
@@ -328,26 +408,32 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
     }
 
     .stat {
-      background-color: white;
-      border-radius: 8px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
       padding: 10px 12px;
     }
 
     .stat-value {
-      font-size: 20px;
-      font-weight: 600;
-      color: #1f2937;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
       font-variant-numeric: tabular-nums;
+    }
+
+    .stat:first-child .stat-value {
+      color: var(--accent-text);
     }
 
     .stat-label {
       font-size: 12px;
-      color: #6b7280;
+      color: var(--muted);
     }
 
     .chart {
@@ -370,32 +456,38 @@
     .bar {
       width: 100%;
       max-width: 24px;
-      background-color: #2563eb;
+      background-color: var(--accent);
       border-radius: 4px 4px 0 0;
       min-height: 2px;
+      opacity: 0.55;
+    }
+
+    .bar-col.today .bar {
+      opacity: 1;
     }
 
     .bar.empty-bar {
-      background-color: #e5e7eb;
+      background-color: var(--border);
+      opacity: 1;
     }
 
     .bar-label {
       font-size: 11px;
-      color: #6b7280;
+      color: var(--muted);
       margin-top: 4px;
     }
 
     .bar-col.today .bar-label {
-      color: #2563eb;
-      font-weight: 600;
+      color: var(--accent-text);
+      font-weight: 700;
     }
 
     .top-site {
       display: flex;
       justify-content: space-between;
       font-size: 14px;
-      padding: 6px 4px;
-      border-bottom: 1px solid #e5e7eb;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
     }
 
     .top-site:last-child {
@@ -403,7 +495,7 @@
     }
 
     .top-site span:last-child {
-      color: #6b7280;
+      color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
 
@@ -414,8 +506,11 @@
 </head>
 <body>
   <header>
-    <h1>Offdem</h1>
-    <p>Block distracting websites to improve focus</p>
+    <img class="logo" src="icons/icon48.png" alt="">
+    <div>
+      <h1>Offdem</h1>
+      <p>Block distractions. Stay in deep focus.</p>
+    </div>
   </header>
 
   <nav class="tabs" role="tablist">

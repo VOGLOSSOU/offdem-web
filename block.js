@@ -9,16 +9,13 @@ const MOTIVATION_MESSAGES = [
 const params = new URLSearchParams(window.location.search);
 const domain = params.get('domain') || 'this site';
 const expiresAt = Number(params.get('expiresAt'));
+const startedAt = Number(params.get('startedAt'));
 
 document.getElementById('siteDomain').textContent = domain;
 
 if (params.get('source') === 'schedule') {
-  const reason = document.getElementById('reason');
-  reason.textContent = 'Your schedule blocks ';
-  const name = document.createElement('span');
-  name.className = 'site-name';
-  name.textContent = domain;
-  reason.append(name, ' right now.');
+  document.getElementById('eyebrow').textContent = 'Scheduled focus';
+  document.getElementById('reason').textContent = 'is blocked by your schedule right now.';
 }
 
 // Count this visit as a blocked attempt, unless the page was only reloaded or
@@ -30,23 +27,36 @@ if (params.get('domain') && params.get('src') !== 'enforce' && !isReload) {
 }
 
 const randomMessage = MOTIVATION_MESSAGES[Math.floor(Math.random() * MOTIVATION_MESSAGES.length)];
-document.getElementById('motivationMessage').textContent = `"${randomMessage}"`;
+document.getElementById('motivationMessage').textContent = `“${randomMessage}”`;
 
 const timeInfo = document.getElementById('timeInfo');
+const countdown = document.getElementById('countdown');
+const ringProgress = document.getElementById('ringProgress');
+const circumference = 2 * Math.PI * ringProgress.r.baseVal.value;
+ringProgress.style.strokeDasharray = String(circumference);
+
+// The ring empties as the block runs out (stays full if the start time is unknown)
+function setRing(remaining) {
+  const total = startedAt && expiresAt > startedAt ? expiresAt - startedAt : 0;
+  const fraction = total ? Math.min(1, Math.max(0, remaining / total)) : 1;
+  ringProgress.style.strokeDashoffset = String(circumference * (1 - fraction));
+}
 
 if (expiresAt) {
-  const unblockTime = formatUnblockTime(expiresAt);
+  timeInfo.textContent = `Available again ${formatUnblockTime(expiresAt)}`;
 
   let redirecting = false;
   const tick = async () => {
     const remaining = expiresAt - Date.now();
+    setRing(Math.max(0, remaining));
     if (remaining > 0) {
-      timeInfo.textContent = `This site will be available again ${unblockTime} (${formatRemaining(remaining)} left)`;
+      countdown.textContent = formatRemaining(remaining);
       return;
     }
     if (redirecting) return;
     redirecting = true;
-    timeInfo.textContent = 'Block expired, taking you back...';
+    countdown.textContent = '0:00';
+    timeInfo.textContent = 'Block finished, taking you back…';
     // Make sure the blocking rule is removed before going back to the site
     try {
       await chrome.runtime.sendMessage({ action: 'sync' });
@@ -61,5 +71,6 @@ if (expiresAt) {
   tick();
   setInterval(tick, 1000);
 } else {
+  document.getElementById('ring').hidden = true;
   timeInfo.textContent = 'This site is currently blocked.';
 }
