@@ -34,3 +34,11 @@ function formatRemaining(ms) {
   if (hours > 0) return `${hours}h ${minutes}m`;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
+
+// Total durations for stats: "0m", "45m", "2h 15m", "53h 10m"
+function formatDuration(ms) {
+  const totalMinutes = Math.floor(Math.max(0, ms) / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+}

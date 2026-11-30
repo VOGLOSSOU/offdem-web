@@ -12,6 +12,23 @@ const expiresAt = Number(params.get('expiresAt'));
 
 document.getElementById('siteDomain').textContent = domain;
 
+if (params.get('source') === 'schedule') {
+  const reason = document.getElementById('reason');
+  reason.textContent = 'Your schedule blocks ';
+  const name = document.createElement('span');
+  name.className = 'site-name';
+  name.textContent = domain;
+  reason.append(name, ' right now.');
+}
+
+// Count this visit as a blocked attempt, unless the page was only reloaded or
+// the tab was redirected by Offdem itself when a block started
+const navigation = performance.getEntriesByType('navigation')[0];
+const isReload = navigation && (navigation.type === 'reload' || navigation.type === 'back_forward');
+if (params.get('domain') && params.get('src') !== 'enforce' && !isReload) {
+  chrome.runtime.sendMessage({ action: 'recordAttempt', domain }).catch(() => {});
+}
+
 const randomMessage = MOTIVATION_MESSAGES[Math.floor(Math.random() * MOTIVATION_MESSAGES.length)];
 document.getElementById('motivationMessage').textContent = `"${randomMessage}"`;
 

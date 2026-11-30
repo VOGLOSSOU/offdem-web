@@ -1,148 +1,259 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // DOM elements
-    const blockForm = document.getElementById('blockForm');
-    const domainInput = document.getElementById('domain');
-    const durationInput = document.getElementById('duration');
-    const timeUnitSelect = document.getElementById('timeUnit');
-    const blockedList = document.getElementById('blockedList');
-    const noSitesMessage = document.getElementById('noSitesMessage');
-    
-    // Initialize: load and display blocked sites
-    loadBlockedSites();
-    
-    // Event listener for form submission
-    blockForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      // Validate input
-      const domain = sanitizeDomain(domainInput.value);
-      if (!domain) {
-        shakeDomainInput();
-        return;
-      }
-      
-      const duration = parseInt(durationInput.value, 10);
-      if (isNaN(duration) || duration <= 0) {
-        shakeDurationInput();
-        return;
-      }
-      
-      const timeUnit = timeUnitSelect.value;
-      
-      // Calculate expiry time (in milliseconds)
-      const minutesToAdd = timeUnit === 'hours' ? duration * 60 : duration;
-      const expiresAt = Date.now() + (minutesToAdd * 60 * 1000);
-      
-      // The background script saves the site and installs the blocking rule
-      try {
-        const response = await chrome.runtime.sendMessage({ action: 'blockSite', domain, expiresAt });
-        if (!response || !response.ok) {
-          console.error('Offdem: failed to block site', response && response.error);
-          shakeDomainInput();
-          return;
-        }
-      } catch (error) {
-        console.error('Offdem: failed to block site', error);
-        shakeDomainInput();
-        return;
-      }
-      
-      // Reset form
-      domainInput.value = '';
-      durationInput.value = '30';
-      timeUnitSelect.value = 'minutes';
-      
-      // Refresh the list once the site is actually saved
-      loadBlockedSites();
-    });
-    
-    function sanitizeDomain(domain) {
-      // Remove protocol, path, and whitespace
-      let sanitized = domain.trim().toLowerCase();
-      sanitized = sanitized.replace(/^(https?:\/\/)?(www\.)?/i, '');
-      sanitized = sanitized.split('/')[0]; // Remove any path
-      
-      // Basic validation
-      if (sanitized && sanitized.includes('.')) {
-        return sanitized;
-      }
-      return '';
-    }
-    
-    function loadBlockedSites() {
-      chrome.storage.local.get('blockedSites', (data) => {
-        const blockedSites = data.blockedSites || [];
-        
-        // Clear the current list
-        while (blockedList.firstChild) {
-          if (blockedList.firstChild === noSitesMessage) {
-            break;
-          }
-          blockedList.removeChild(blockedList.firstChild);
-        }
-        
-        // Filter out expired sites
-        const now = Date.now();
-        const activeSites = blockedSites.filter(site => site.expiresAt > now);
-        
-        // Show "no sites" message if no active blocks
-        noSitesMessage.style.display = activeSites.length === 0 ? 'block' : 'none';
-        
-        // Add each site to the UI
-        activeSites.forEach((site) => {
-          const siteElement = createSiteElement(site);
-          blockedList.insertBefore(siteElement, noSitesMessage);
-        });
-        
-        // If we filtered any expired sites, update storage
-        if (blockedSites.length !== activeSites.length) {
-          chrome.storage.local.set({ blockedSites: activeSites });
-        }
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Tabs ----------
+
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => {
+        const selected = t === tab;
+        t.classList.toggle('active', selected);
+        t.setAttribute('aria-selected', String(selected));
+        $(t.dataset.panel).hidden = !selected;
       });
+      render();
+    });
+  });
+
+  // ---------- Helpers ----------
+
+  function sanitizeDomain(domain) {
+    // Remove protocol, www., path, and whitespace
+    let sanitized = domain.trim().toLowerCase();
+    sanitized = sanitized.replace(/^(https?:\/\/)?(www\.)?/i, '');
+    sanitized = sanitized.split('/')[0];
+    return sanitized && sanitized.includes('.') ? sanitized : '';
+  }
+
+  function shake(input) {
+    input.classList.add('shake');
+    input.style.borderColor = 'red';
+    setTimeout(() => {
+      input.classList.remove('shake');
+      input.style.borderColor = '';
+    }, 500);
+  }
+
+  async function send(message) {
+    try {
+      const response = await chrome.runtime.sendMessage(message);
+      return response || { ok: false, error: 'No response from the extension' };
+    } catch (error) {
+      return { ok: false, error: String(error) };
     }
-    
-    function createSiteElement(site) {
-      const siteDiv = document.createElement('div');
-      siteDiv.className = 'blocked-site fade-in';
-      
-      const infoDiv = document.createElement('div');
-      infoDiv.className = 'site-info';
-      
-      const domainSpan = document.createElement('div');
-      domainSpan.className = 'site-domain';
-      domainSpan.textContent = site.domain;
-      
-      const timeDiv = document.createElement('div');
-      timeDiv.className = 'site-time';
-      timeDiv.textContent = `Unblocks ${formatUnblockTime(site.expiresAt)} (${formatRemaining(site.expiresAt - Date.now())} left)`;
-      
-      infoDiv.appendChild(domainSpan);
-      infoDiv.appendChild(timeDiv);
-      siteDiv.appendChild(infoDiv);
-      
-      return siteDiv;
+  }
+
+  function clearList(list, emptyText) {
+    list.replaceChildren();
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = emptyText;
+    list.appendChild(empty);
+    return empty;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // ---------- Block now ----------
+
+  const blockForm = $('blockForm');
+  const domainInput = $('domain');
+  const durationInput = $('duration');
+  const timeUnitSelect = $('timeUnit');
+
+  const UNIT_MINUTES = { minutes: 1, hours: 60, days: 1440 };
+
+  blockForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const domain = sanitizeDomain(domainInput.value);
+    if (!domain) return shake(domainInput);
+
+    const duration = parseInt(durationInput.value, 10);
+    if (isNaN(duration) || duration <= 0) return shake(durationInput);
+
+    const minutes = duration * UNIT_MINUTES[timeUnitSelect.value];
+    const expiresAt = Date.now() + minutes * 60 * 1000;
+
+    // The background script saves the site and installs the blocking rule
+    const response = await send({ action: 'blockSite', domain, expiresAt });
+    if (!response.ok) {
+      console.error('Offdem: failed to block site', response.error);
+      return shake(domainInput);
     }
-    
-    function shakeDomainInput() {
-      domainInput.classList.add('shake');
-      domainInput.style.borderColor = 'red';
-      
-      setTimeout(() => {
-        domainInput.classList.remove('shake');
-        domainInput.style.borderColor = '';
-      }, 500);
+
+    domainInput.value = '';
+    durationInput.value = '30';
+    timeUnitSelect.value = 'minutes';
+    render();
+  });
+
+  function renderBlocked(blocks) {
+    const list = $('blockedList');
+    const empty = clearList(list, 'No websites currently blocked');
+    empty.hidden = blocks.length > 0;
+
+    blocks
+      .sort((a, b) => a.expiresAt - b.expiresAt)
+      .forEach((block) => {
+        const row = el('div', 'blocked-site fade-in');
+        const info = el('div', 'site-info');
+        const name = el('div', 'site-domain', block.domain);
+        if (block.source === 'schedule') name.appendChild(el('span', 'badge', 'Scheduled'));
+        const time = el('div', 'site-time',
+          `Unblocks ${formatUnblockTime(block.expiresAt)} (${formatRemaining(block.expiresAt - Date.now())} left)`);
+        info.append(name, time);
+        row.appendChild(info);
+        list.appendChild(row);
+      });
+  }
+
+  // ---------- Schedules ----------
+
+  const scheduleForm = $('scheduleForm');
+  const scheduleDomainInput = $('scheduleDomain');
+  const scheduleStart = $('scheduleStart');
+  const scheduleEnd = $('scheduleEnd');
+  const scheduleError = $('scheduleError');
+  const dayBoxes = [...document.querySelectorAll('#dayPicker input')];
+
+  document.querySelectorAll('.presets [data-days]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const days = btn.dataset.days.split(',');
+      dayBoxes.forEach((box) => { box.checked = days.includes(box.value); });
+    });
+  });
+
+  function showScheduleError(message) {
+    scheduleError.textContent = message;
+    scheduleError.hidden = !message;
+  }
+
+  scheduleForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showScheduleError('');
+
+    const domain = sanitizeDomain(scheduleDomainInput.value);
+    if (!domain) return shake(scheduleDomainInput);
+
+    const days = dayBoxes.filter((box) => box.checked).map((box) => Number(box.value));
+    if (days.length === 0) return showScheduleError('Pick at least one day.');
+
+    const start = scheduleStart.value;
+    const end = scheduleEnd.value;
+    if (!start || !end) return showScheduleError('Set both a start and an end time.');
+    if (start === end) return showScheduleError('Start and end times must be different.');
+
+    const response = await send({ action: 'addSchedule', schedule: { domain, days, start, end } });
+    if (!response.ok) return showScheduleError(response.error || 'Could not save the schedule.');
+
+    scheduleDomainInput.value = '';
+    render();
+  });
+
+  function renderSchedules(schedules) {
+    const list = $('scheduleList');
+    const empty = clearList(list, 'No schedules yet');
+    empty.hidden = schedules.length > 0;
+    const now = Date.now();
+
+    schedules.forEach((schedule) => {
+      const live = activeWindow(schedule, now);
+
+      const row = el('div', 'blocked-site fade-in');
+      const info = el('div', 'site-info');
+      const name = el('div', 'site-domain', schedule.domain);
+      if (live) name.appendChild(el('span', 'badge live', 'Active'));
+      const when = el('div', 'site-time', `${formatDays(schedule.days)} · ${schedule.start}–${schedule.end}`);
+      let status;
+      if (live) {
+        status = el('div', 'site-time', `Blocked until ${formatUnblockTime(live.end)}`);
+      } else {
+        const next = nextWindowStart(schedule, now);
+        status = el('div', 'site-time', next ? `Next block ${formatUnblockTime(next)}` : '');
+      }
+      info.append(name, when, status);
+
+      const del = el('button', 'delete-btn', 'Delete');
+      del.type = 'button';
+      if (live) {
+        del.disabled = true;
+        del.title = "Can't delete a schedule while it's blocking";
+      }
+      del.addEventListener('click', async () => {
+        const response = await send({ action: 'deleteSchedule', id: schedule.id });
+        if (!response.ok) showScheduleError(response.error);
+        render();
+      });
+
+      row.append(info, del);
+      list.appendChild(row);
+    });
+  }
+
+  // ---------- Stats ----------
+
+  function renderStats(stats) {
+    const byDay = stats.byDay || {};
+    const now = Date.now();
+    const today = byDay[dayKey(now)] || { focusMs: 0, attempts: 0 };
+
+    const lastDays = [];
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date(now);
+      date.setHours(12, 0, 0, 0);
+      date.setDate(date.getDate() - i);
+      const entry = byDay[dayKey(date.getTime())] || { focusMs: 0, attempts: 0 };
+      lastDays.push({ date, isToday: i === 0, ...entry });
     }
-    
-    function shakeDurationInput() {
-      durationInput.classList.add('shake');
-      durationInput.style.borderColor = 'red';
-      
-      setTimeout(() => {
-        durationInput.classList.remove('shake');
-        durationInput.style.borderColor = '';
-      }, 500);
-    }
-    
-    // Setup auto-refresh of blocked sites list
-    setInterval(loadBlockedSites, 30000); // Refresh every 30 seconds
-  });
+
+    $('statFocusToday').textContent = formatDuration(today.focusMs);
+    $('statAttemptsToday').textContent = String(today.attempts);
+    $('statFocusWeek').textContent = formatDuration(lastDays.reduce((sum, d) => sum + d.focusMs, 0));
+    $('statAttemptsTotal').textContent = String(stats.attempts || 0);
+
+    // 7-day focus bar chart
+    const chart = $('focusChart');
+    chart.replaceChildren();
+    const max = Math.max(...lastDays.map((d) => d.focusMs), 1);
+    lastDays.forEach((day) => {
+      const col = el('div', day.isToday ? 'bar-col today' : 'bar-col');
+      const bar = el('div', day.focusMs > 0 ? 'bar' : 'bar empty-bar');
+      bar.style.height = `${Math.max(2, (day.focusMs / max) * 72)}px`;
+      const label = day.date.toLocaleDateString('en-GB', { weekday: 'short' });
+      bar.title = `${label}: ${formatDuration(day.focusMs)} focus, ${day.attempts} blocked`;
+      col.append(bar, el('div', 'bar-label', label.slice(0, 2)));
+      chart.appendChild(col);
+    });
+
+    // Top blocked sites
+    const list = $('topSites');
+    const top = Object.entries(stats.byDomain || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const empty = clearList(list, 'Nothing blocked yet');
+    empty.hidden = top.length > 0;
+    top.forEach(([domain, count]) => {
+      const row = el('div', 'top-site');
+      row.append(el('span', '', domain), el('span', '', `${count} ${count === 1 ? 'time' : 'times'}`));
+      list.appendChild(row);
+    });
+  }
+
+  // ---------- Render ----------
+
+  async function render() {
+    const { blockedSites = [], schedules = [], stats = {} } =
+      await chrome.storage.local.get(['blockedSites', 'schedules', 'stats']);
+    renderBlocked(computeActiveBlocks(blockedSites, schedules, Date.now()));
+    renderSchedules(schedules);
+    renderStats(stats);
+  }
+
+  render();
+  setInterval(render, 30000);
+});

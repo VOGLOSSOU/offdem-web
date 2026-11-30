@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,8 +13,7 @@
     }
 
     body {
-      min-width: 320px;
-      max-width: 100%;
+      width: 340px;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background-color: #f9fafb;
       padding: 16px;
@@ -52,7 +50,7 @@
 
     /* Header */
     header {
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
 
     h1 {
@@ -67,13 +65,46 @@
       font-size: 14px;
     }
 
-    /* Form */
-    #blockForm {
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background-color: #e5e7eb;
+      border-radius: 8px;
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+
+    .tab {
+      flex: 1;
+      background: none;
+      color: #4b5563;
+      font-size: 14px;
+      padding: 6px 0;
+      border-radius: 6px;
+    }
+
+    .tab:hover {
+      background-color: #d1d5db;
+    }
+
+    .tab.active {
+      background-color: white;
+      color: #2563eb;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+
+    .panel[hidden] {
+      display: none;
+    }
+
+    /* Forms */
+    .card {
       background-color: white;
       padding: 16px;
       border-radius: 8px;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
 
     .form-group {
@@ -95,6 +126,7 @@
       border-radius: 6px;
       color: #4b5563;
       font-size: 16px;
+      font-family: inherit;
     }
 
     input:focus, select:focus {
@@ -109,12 +141,18 @@
       margin-top: 4px;
     }
 
+    .error {
+      font-size: 12px;
+      color: #dc2626;
+      margin-top: 8px;
+    }
+
     .duration-container {
       display: flex;
       gap: 8px;
     }
 
-    .duration-container input, 
+    .duration-container input,
     .duration-container select {
       width: 50%;
     }
@@ -124,6 +162,7 @@
       background-color: #2563eb;
       color: white;
       font-weight: 500;
+      font-family: inherit;
       padding: 8px 16px;
       border: none;
       border-radius: 6px;
@@ -135,7 +174,66 @@
       background-color: #1d4ed8;
     }
 
-    /* Blocked list */
+    /* Day picker */
+    .day-picker {
+      display: flex;
+      gap: 4px;
+    }
+
+    .day-picker label {
+      flex: 1;
+      margin: 0;
+    }
+
+    .day-picker input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .day-picker span {
+      display: block;
+      text-align: center;
+      font-size: 12px;
+      padding: 6px 0;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      color: #4b5563;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .day-picker input:checked + span {
+      background-color: #2563eb;
+      border-color: #2563eb;
+      color: white;
+    }
+
+    .day-picker input:focus-visible + span {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.4);
+    }
+
+    .presets {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .link-btn {
+      width: auto;
+      background: none;
+      color: #2563eb;
+      font-size: 12px;
+      padding: 0;
+    }
+
+    .link-btn:hover {
+      background: none;
+      text-decoration: underline;
+    }
+
+    /* Lists */
     h2 {
       font-size: 18px;
       font-weight: 600;
@@ -143,7 +241,7 @@
       margin-bottom: 8px;
     }
 
-    #blockedList {
+    .list {
       background-color: white;
       border-radius: 8px;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -152,18 +250,18 @@
       overflow-y: auto;
     }
 
-    #noSitesMessage {
+    .empty {
       color: #6b7280;
       font-size: 14px;
       text-align: center;
       padding: 12px 0;
     }
 
-    /* Blocked site items */
     .blocked-site {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 10px;
       border-bottom: 1px solid #e5e7eb;
     }
@@ -174,16 +272,143 @@
 
     .site-info {
       flex: 1;
+      min-width: 0;
     }
 
     .site-domain {
       font-weight: 500;
       color: #1f2937;
+      overflow-wrap: anywhere;
     }
 
     .site-time {
       font-size: 12px;
       color: #6b7280;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 0 6px;
+      border-radius: 999px;
+      background-color: #eef2ff;
+      color: #4f46e5;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .badge.live {
+      background-color: #dcfce7;
+      color: #15803d;
+    }
+
+    .delete-btn {
+      width: auto;
+      background-color: transparent;
+      color: #dc2626;
+      font-size: 12px;
+      padding: 4px 8px;
+      border: 1px solid #fecaca;
+    }
+
+    .delete-btn:hover {
+      background-color: #fef2f2;
+    }
+
+    .delete-btn:disabled {
+      color: #9ca3af;
+      border-color: #e5e7eb;
+      cursor: not-allowed;
+      background-color: transparent;
+    }
+
+    /* Stats */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background-color: white;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      padding: 10px 12px;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1f2937;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #6b7280;
+    }
+
+    .chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 96px;
+      padding-top: 8px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+    }
+
+    .bar {
+      width: 100%;
+      max-width: 24px;
+      background-color: #2563eb;
+      border-radius: 4px 4px 0 0;
+      min-height: 2px;
+    }
+
+    .bar.empty-bar {
+      background-color: #e5e7eb;
+    }
+
+    .bar-label {
+      font-size: 11px;
+      color: #6b7280;
+      margin-top: 4px;
+    }
+
+    .bar-col.today .bar-label {
+      color: #2563eb;
+      font-weight: 600;
+    }
+
+    .top-site {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      padding: 6px 4px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .top-site:last-child {
+      border-bottom: none;
+    }
+
+    .top-site span:last-child {
+      color: #6b7280;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .section {
+      margin-bottom: 16px;
     }
   </style>
 </head>
@@ -192,15 +417,22 @@
     <h1>Offdem</h1>
     <p>Block distracting websites to improve focus</p>
   </header>
-  
-  <div>
-    <form id="blockForm">
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-panel="blockPanel" aria-selected="true">Block</button>
+    <button class="tab" role="tab" data-panel="schedulePanel" aria-selected="false">Schedules</button>
+    <button class="tab" role="tab" data-panel="statsPanel" aria-selected="false">Stats</button>
+  </nav>
+
+  <!-- Block now -->
+  <section id="blockPanel" class="panel" role="tabpanel">
+    <form id="blockForm" class="card">
       <div class="form-group">
         <label for="domain">Website to block</label>
         <input type="text" id="domain" placeholder="example.com">
         <p class="hint">Enter domain only (e.g., facebook.com)</p>
       </div>
-      
+
       <div class="form-group">
         <label for="duration">Duration</label>
         <div class="duration-container">
@@ -208,23 +440,103 @@
           <select id="timeUnit">
             <option value="minutes">Minutes</option>
             <option value="hours">Hours</option>
+            <option value="days">Days</option>
           </select>
         </div>
       </div>
-      
+
       <button type="submit">Block Website</button>
     </form>
-  </div>
-  
-  <div>
-    <h2>Currently Blocked</h2>
-    <div id="blockedList">
-      <!-- Blocked sites will be added here dynamically -->
-      <p id="noSitesMessage">No websites currently blocked</p>
-    </div>
-  </div>
 
+    <h2>Currently Blocked</h2>
+    <div id="blockedList" class="list">
+      <p class="empty">No websites currently blocked</p>
+    </div>
+  </section>
+
+  <!-- Recurring schedules -->
+  <section id="schedulePanel" class="panel" role="tabpanel" hidden>
+    <form id="scheduleForm" class="card">
+      <div class="form-group">
+        <label for="scheduleDomain">Website to block</label>
+        <input type="text" id="scheduleDomain" placeholder="youtube.com">
+      </div>
+
+      <div class="form-group">
+        <label>Days</label>
+        <div class="day-picker" id="dayPicker">
+          <label><input type="checkbox" value="1" checked><span>Mon</span></label>
+          <label><input type="checkbox" value="2" checked><span>Tue</span></label>
+          <label><input type="checkbox" value="3" checked><span>Wed</span></label>
+          <label><input type="checkbox" value="4" checked><span>Thu</span></label>
+          <label><input type="checkbox" value="5" checked><span>Fri</span></label>
+          <label><input type="checkbox" value="6"><span>Sat</span></label>
+          <label><input type="checkbox" value="0"><span>Sun</span></label>
+        </div>
+        <div class="presets">
+          <button type="button" class="link-btn" data-days="1,2,3,4,5">Weekdays</button>
+          <button type="button" class="link-btn" data-days="6,0">Weekends</button>
+          <button type="button" class="link-btn" data-days="0,1,2,3,4,5,6">Every day</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="scheduleStart">From / to</label>
+        <div class="duration-container">
+          <input type="time" id="scheduleStart" value="09:00" aria-label="Start time">
+          <input type="time" id="scheduleEnd" value="17:00" aria-label="End time">
+        </div>
+        <p class="hint">An end time earlier than the start runs overnight (e.g. 22:00 → 07:00).</p>
+      </div>
+
+      <button type="submit">Add Schedule</button>
+      <p class="error" id="scheduleError" hidden></p>
+    </form>
+
+    <h2>Schedules</h2>
+    <div id="scheduleList" class="list">
+      <p class="empty">No schedules yet</p>
+    </div>
+  </section>
+
+  <!-- Statistics -->
+  <section id="statsPanel" class="panel" role="tabpanel" hidden>
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="stat-value" id="statFocusToday">0m</div>
+        <div class="stat-label">Focus time today</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="statAttemptsToday">0</div>
+        <div class="stat-label">Distractions blocked today</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="statFocusWeek">0m</div>
+        <div class="stat-label">Focus time, last 7 days</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="statAttemptsTotal">0</div>
+        <div class="stat-label">Distractions blocked, all time</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Focus time, last 7 days</h2>
+      <div class="card">
+        <div class="chart" id="focusChart"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Most blocked sites</h2>
+      <div class="list" id="topSites">
+        <p class="empty">Nothing blocked yet</p>
+      </div>
+    </div>
+  </section>
+
+  <script src="schedule.js"></script>
   <script src="time-format.js"></script>
   <script src="popup.js"></script>
 </body>
-</html>
+</html>

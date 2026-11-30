@@ -4,11 +4,13 @@ Offdem is a browser extension that helps you stay focused by blocking distractin
 
 ## Features
 
-- Block any website for a duration in minutes or hours, including blocks that last several days
+- Block any website for a duration in minutes, hours or days
+- **Recurring schedules**: block a site on chosen days between two times (e.g. YouTube on weekdays from 09:00 to 17:00), including overnight ranges such as 22:00 → 07:00
+- **Statistics**: focus time today and over the last 7 days (with a chart), distractions blocked, and your most blocked sites
 - Blocks the domain and all its subdomains (blocking `youtube.com` also blocks `www.youtube.com` and `m.youtube.com`)
 - Tabs that are already open on a site are redirected as soon as you block it
 - Also catches in-page navigation on single-page apps such as YouTube or X
-- Re-blocking a site can only extend the block, never shorten it
+- Re-blocking a site can only extend the block, never shorten it, and a schedule cannot be deleted while it is blocking
 - The popup shows when each site unblocks ("today at 14:30", "tomorrow at 09:00", "on Wed 2 Dec at 15:12") and how much time is left
 - The block page shows a motivation message and a live countdown, then takes you back to the site automatically once the block ends
 - Blocks persist across browser restarts
@@ -25,29 +27,49 @@ To have blocks apply in private windows too, open the extension's **Details** an
 
 ## How to use
 
-1. Click the Offdem icon in your toolbar.
-2. Enter the domain to block, for example `facebook.com`. You can also paste a full URL: `https://`, `www.` and any path are removed automatically.
-3. Set the duration and pick **Minutes** or **Hours**. For several days, enter the number of hours, such as `72` hours for 3 days.
-4. Click **Block Website**.
+The popup has three tabs.
 
-Visiting a blocked site now opens the Offdem block page instead.
+### Block
+
+1. Enter the domain to block, for example `facebook.com`. You can also paste a full URL: `https://`, `www.` and any path are removed automatically.
+2. Set the duration and pick **Minutes**, **Hours** or **Days**.
+3. Click **Block Website**.
+
+Visiting a blocked site now opens the Offdem block page instead. The **Currently Blocked** list shows every site blocked right now, whether by a timer or by a schedule (marked *Scheduled*).
+
+### Schedules
+
+1. Enter the domain.
+2. Pick the days, or use the **Weekdays**, **Weekends** and **Every day** shortcuts.
+3. Set the start and end times. If the end is earlier than the start, the block runs overnight.
+4. Click **Add Schedule**.
+
+Each schedule shows whether it is active right now and when its next block starts. You can delete a schedule only while it is not blocking.
+
+### Stats
+
+- **Focus time** counts the time during which at least one site is blocked while your browser is open.
+- **Distractions blocked** counts each time you tried to open a blocked site. Reloading the block page, and tabs redirected automatically when a block starts, are not counted.
+- A 7-day chart and your top 5 most blocked sites are shown below. Daily history is kept for 90 days.
 
 ## How it works
 
-- **`background.js`** (service worker) stores blocked sites in `chrome.storage.local` and turns each one into a `declarativeNetRequest` rule that redirects the site to the block page. It also watches tab URLs, because network rules miss tabs that are already open, single-page app navigation and pages served from a site's cache. All updates go through a single queue so they never conflict, and an alarm removes each block at its exact expiry time.
+- **`background.js`** (service worker) stores timed blocks and schedules in `chrome.storage.local`, works out which domains are blocked right now, and turns each one into a `declarativeNetRequest` rule that redirects the site to the block page. It also watches tab URLs, because network rules miss tabs that are already open, single-page app navigation and pages served from a site's cache. All updates go through a single queue so they never conflict, and an alarm fires at the exact moment a block starts or ends. It also records focus time and blocked attempts.
 - **`popup.html` / `popup.js`** hold the form and the list of active blocks. The popup sends new blocks to the background script, which saves them and installs the rule.
 - **`block.html` / `block.js`** are the page shown in place of a blocked site.
-- **`time-format.js`** contains the date and countdown formatting shared by the popup and the block page.
+- **`schedule.js`** contains the schedule logic (active windows, overnight ranges, next start), shared by the service worker and the popup.
+- **`time-format.js`** contains the date, countdown and duration formatting shared by the popup and the block page.
 
 ## File structure
 
 ```
 manifest.json     Extension configuration (Manifest V3)
-background.js     Service worker: storage, blocking rules, tab enforcement, expiry alarms
-popup.html        Popup UI
+background.js     Service worker: storage, blocking rules, tab enforcement, alarms, statistics
+schedule.js       Recurring schedule logic (shared)
+popup.html        Popup UI (Block, Schedules and Stats tabs)
 popup.js          Popup logic
 block.html        Page shown instead of a blocked site
-block.js          Block page logic (message, countdown, auto-return)
+block.js          Block page logic (message, countdown, auto-return, attempt counting)
 time-format.js    Shared date/time formatting helpers
 icons/            Extension icons
 ```
@@ -56,15 +78,15 @@ icons/            Extension icons
 
 | Permission | Why |
 |---|---|
-| `storage` | Save the list of blocked sites locally |
+| `storage` | Save blocks, schedules and statistics locally |
 | `declarativeNetRequest` | Redirect blocked sites to the block page |
-| `alarms` | Lift blocks when they expire |
+| `alarms` | Start and lift blocks at the right time |
 | `tabs` | Redirect open tabs that are on a blocked site |
 | `<all_urls>` (host) | Required to redirect any website you choose to block |
 
 ## Notes
 
-- A block cannot be removed or shortened before it expires.
+- A block cannot be removed or shortened before it expires, and an active schedule cannot be deleted.
 - All data stays in your browser. Offdem sends nothing over the network.
 - Works on Chrome and Edge. Firefox is not supported as-is, because it does not support Manifest V3 `service_worker` backgrounds.
 - Disabling or removing the extension lifts all blocks, which no extension can prevent.
