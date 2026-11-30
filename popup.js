@@ -114,17 +114,13 @@ document.addEventListener('DOMContentLoaded', () => {
       
       const timeDiv = document.createElement('div');
       timeDiv.className = 'site-time';
-      timeDiv.textContent = `Unblocks at: ${formatTime(new Date(site.expiresAt))}`;
+      timeDiv.textContent = `Unblocks ${formatUnblockTime(site.expiresAt)} (${formatRemaining(site.expiresAt - Date.now())} left)`;
       
       infoDiv.appendChild(domainSpan);
       infoDiv.appendChild(timeDiv);
       siteDiv.appendChild(infoDiv);
       
       return siteDiv;
-    }
-    
-    function formatTime(date) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
     
     function shakeDomainInput() {

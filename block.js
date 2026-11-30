@@ -17,26 +17,14 @@ document.getElementById('motivationMessage').textContent = `"${randomMessage}"`;
 
 const timeInfo = document.getElementById('timeInfo');
 
-function formatRemaining(ms) {
-  const totalSeconds = Math.ceil(ms / 1000);
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  const pad = n => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-}
-
 if (expiresAt) {
-  const unblockTime = new Date(expiresAt).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  const unblockTime = formatUnblockTime(expiresAt);
 
   let redirecting = false;
   const tick = async () => {
     const remaining = expiresAt - Date.now();
     if (remaining > 0) {
-      timeInfo.textContent = `This site will be available again at ${unblockTime} (${formatRemaining(remaining)} left)`;
+      timeInfo.textContent = `This site will be available again ${unblockTime} (${formatRemaining(remaining)} left)`;
       return;
     }
     if (redirecting) return;
