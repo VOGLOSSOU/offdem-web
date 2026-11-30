@@ -117,6 +117,39 @@
       font-size: 12px;
     }
 
+    /* Private-window notice */
+    .notice {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-soft);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .notice[hidden] {
+      display: none;
+    }
+
+    .notice p {
+      flex: 1;
+    }
+
+    .notice strong {
+      color: var(--accent-text);
+    }
+
+    .notice button {
+      width: auto;
+      font-size: 12px;
+      padding: 6px 10px;
+      white-space: nowrap;
+    }
+
     /* Tabs */
     .tabs {
       display: flex;
@@ -512,6 +545,11 @@
       <p>Block distractions. Stay in deep focus.</p>
     </div>
   </header>
+
+  <div class="notice" id="incognitoNotice" hidden>
+    <p><strong>Private windows aren't covered.</strong> Allow Offdem in Incognito so blocks apply there too.</p>
+    <button type="button" id="incognitoFix">Enable</button>
+  </div>
 
   <nav class="tabs" role="tablist">
     <button class="tab active" role="tab" data-panel="blockPanel" aria-selected="true">Block</button>

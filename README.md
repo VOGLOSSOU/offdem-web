@@ -38,7 +38,15 @@ Offdem uses a **Deep Focus** visual identity: deep night-blue surfaces with a wa
 4. Click **Load unpacked** and select the extension folder.
 5. The Offdem icon appears in your toolbar.
 
-To have blocks apply in private windows too, open the extension's **Details** and enable **Allow in Incognito**.
+### Private (Incognito) windows
+
+Chrome never lets an extension turn itself on in private windows, so this takes one manual step:
+
+1. Open the Offdem popup. If private windows aren't covered yet, a banner says so.
+2. Click **Enable** (or open `chrome://extensions/`, then Offdem's **Details**).
+3. Turn on **Allow in Incognito**.
+
+Blocks, schedules and statistics are shared between regular and private windows.
 
 ## How to use
 
@@ -70,6 +78,7 @@ Each schedule shows whether it is active right now and when its next block start
 ## How it works
 
 - **`background.js`** (service worker) stores timed blocks and schedules in `chrome.storage.local`, works out which domains are blocked right now, and turns each one into a `declarativeNetRequest` rule that redirects the site to the block page. It also watches tab URLs, because network rules miss tabs that are already open, single-page app navigation and pages served from a site's cache. All updates go through a single queue so they never conflict, and an alarm fires at the exact moment a block starts or ends. It also records focus time and blocked attempts.
+- The extension uses `"incognito": "split"`, because Chrome refuses to show extension pages, such as the block page, in private tabs otherwise. Chrome then runs a second copy of the service worker for private windows. Only the regular copy manages the blocking rules and focus time; the private copy redirects private tabs.
 - **`popup.html` / `popup.js`** hold the form and the list of active blocks. The popup sends new blocks to the background script, which saves them and installs the rule.
 - **`block.html` / `block.js`** are the page shown in place of a blocked site.
 - **`schedule.js`** contains the schedule logic (active windows, overnight ranges, next start), shared by the service worker and the popup.

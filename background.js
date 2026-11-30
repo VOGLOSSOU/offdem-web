@@ -8,6 +8,12 @@ const EXPIRY_ALARM = 'nextExpiry';
 const MAX_FOCUS_GAP_MS = 3 * 60 * 1000;
 const STATS_DAYS_KEPT = 90;
 
+// With "incognito": "split", Chrome runs a second copy of this worker for private
+// windows (needed so the block page can load in private tabs). Storage and blocking
+// rules are shared, so only the regular instance manages rules and focus time; the
+// private instance just redirects its own tabs.
+const IS_INCOGNITO = Boolean(chrome.extension && chrome.extension.inIncognitoContext);
+
 // All storage/rule mutations go through this queue so they never interleave.
 // Concurrent updateDynamicRules calls used to collide on rule IDs and fail.
 let queue = Promise.resolve();
@@ -156,6 +162,14 @@ function recordAttempt(domain) {
 async function doSync() {
   const now = Date.now();
   const stored = await getStored();
+
+  if (IS_INCOGNITO) {
+    const activeBlocks = computeActiveBlocks(stored.blockedSites, stored.schedules, now);
+    await scheduleNextChange(stored.blockedSites, stored.schedules, now);
+    await enforceOnOpenTabs(activeBlocks);
+    return;
+  }
+
   const blockedSites = await pruneExpiredSites(stored.blockedSites, now);
   const schedules = stored.schedules;
   const activeBlocks = computeActiveBlocks(blockedSites, schedules, now);
@@ -240,6 +254,14 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CHECK_ALARM || alarm.name === EXPIRY_ALARM) {
+    syncRules();
+  }
+});
+
+// A block or schedule added from the other instance (regular <-> private window)
+// needs its rules installed here and its open tabs redirected there.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes.blockedSites || changes.schedules)) {
     syncRules();
   }
 });

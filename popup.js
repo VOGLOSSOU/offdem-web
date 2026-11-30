@@ -244,6 +244,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ---------- Private windows ----------
+
+  // Chrome only lets the user turn this on, from the extension's details page
+  chrome.extension.isAllowedIncognitoAccess((allowed) => {
+    $('incognitoNotice').hidden = allowed;
+  });
+
+  $('incognitoFix').addEventListener('click', () => {
+    chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+  });
+
   // ---------- Render ----------
 
   async function render() {
